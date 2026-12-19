@@ -1,3 +1,70 @@
+> **Archived December 2026.** You don't need this fork. You can get the same
+> behavior by overriding upstream's config in your own ESPHome YAML.
+
+## Shorter dry contact timings (Flash2Pass and similar)
+
+Upstream ratgdo waits 500 ms before it accepts a dry contact press. Receivers
+like the Flash2Pass may send a shorter pulse, so presses can be missed. 50 ms
+has worked consistently for me since June 2024.
+
+Upstream already toggles the door when both contacts close together (#307).
+This adds only the faster timing. Tested on a v2.5i board with Security+ 2.0,
+ESPHome 2026.11 and upstream commit `ac54b7e`. For other boards, change
+`ratgdov25i` to your `id_prefix`.
+
+```yaml
+binary_sensor:
+  - id: !remove ratgdov25i_dry_contact_open
+  - id: !remove ratgdov25i_dry_contact_close
+  - platform: gpio
+    id: ratgdov25i_dry_contact_open
+    pin:
+      number: ${dry_contact_open_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    name: "Dry contact open"
+    entity_category: diagnostic
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 500ms
+    on_press:
+      - delay: 50ms
+      - if:
+          condition:
+            binary_sensor.is_off: ratgdov25i_dry_contact_close
+          then:
+            - cover.open: ratgdov25i_garage_door
+      - if:
+          condition:
+            binary_sensor.is_on: ratgdov25i_dry_contact_close
+          then:
+            - cover.toggle: ratgdov25i_garage_door
+  - platform: gpio
+    id: ratgdov25i_dry_contact_close
+    pin:
+      number: ${dry_contact_close_pin}
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    name: "Dry contact close"
+    entity_category: diagnostic
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 500ms
+    on_press:
+      - delay: 50ms
+      - if:
+          condition:
+            binary_sensor.is_off: ratgdov25i_dry_contact_open
+          then:
+            - cover.close: ratgdov25i_garage_door
+```
+
+The original 2024 version is on the `toggleonopenclose` branch.
+
 
 # ratgdo for ESPHome
 
